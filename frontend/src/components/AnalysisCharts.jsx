@@ -16,6 +16,63 @@ function donutSlice(cx, cy, outer, inner, start, end) {
   return `M ${x0} ${y0} A ${outer} ${outer} 0 ${large} 1 ${x1} ${y1} L ${x2} ${y2} A ${inner} ${inner} 0 ${large} 0 ${x3} ${y3} Z`;
 }
 
+// Closed revenue laid over the full target. A zero result still draws the track.
+export function ProgressRing({
+  value = 0, total = 0, valueLabel, totalLabel, valueDisplay, totalDisplay, center, caption, size = 168,
+}) {
+  const { token } = theme.useToken();
+  const track = token.colorTextQuaternary;
+  const fill = token.colorPrimary;
+  const cx = size / 2;
+  const outer = size / 2 - 2;
+  const inner = outer * 0.64;
+  const r = (outer + inner) / 2;
+  const width = outer - inner;
+  const circ = 2 * Math.PI * r;
+  const ratio = total > 0 ? Math.min(1, Math.max(0, value / total)) : (value > 0 ? 1 : 0);
+  const legend = [
+    { label: valueLabel, color: fill, display: valueDisplay },
+    ...(total > 0 ? [{ label: totalLabel, color: track, display: totalDisplay }] : []),
+  ];
+
+  return (
+    <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{ position: 'relative', width: size, height: size, flex: '0 0 auto' }}>
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={caption || 'Progress'}>
+          <circle cx={cx} cy={cx} r={r} fill="none" stroke={track} strokeWidth={width} />
+          {ratio > 0 && (
+            <circle
+              cx={cx}
+              cy={cx}
+              r={r}
+              fill="none"
+              stroke={fill}
+              strokeWidth={width}
+              strokeDasharray={`${circ * ratio} ${circ}`}
+              transform={`rotate(-90 ${cx} ${cx})`}
+            />
+          )}
+        </svg>
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 28 }}>
+          <div style={{ fontWeight: 650, fontSize: 18, lineHeight: 1.15, color: token.colorText }}>{center}</div>
+          {caption && <div style={{ fontSize: 11, color: token.colorTextSecondary, marginTop: 2 }}>{caption}</div>}
+        </div>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 140 }}>
+        {legend.map((s) => (
+          <div key={s.label} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13 }}>
+            <span>
+              <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: s.color, marginRight: 6 }} />
+              {s.label}
+            </span>
+            <Text type="secondary">{s.display}</Text>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // Donut of named slices. `center` sits in the hole.
 export function DonutChart({ slices, center, caption, size = 168 }) {
   const { token } = theme.useToken();

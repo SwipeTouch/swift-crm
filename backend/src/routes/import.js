@@ -47,20 +47,41 @@ function normalizeContactType(v) {
   return null;
 }
 
-// Match an imported stage value to a configured stage id (by id or name), else the first stage.
-function normalizeStage(v, stages) {
-  const s = String(v || '').trim().toLowerCase().replace(/\./g, '');
+// Columns that must be present in the header and filled on every row.
+const REQUIRED_COLUMNS = [
+  { field: 'schoolName', label: 'School Name' },
+  { field: 'board', label: 'Board' },
+  { field: 'studentStrength', label: 'Student Strength' },
+  { field: 'location', label: 'Location' },
+  { field: 'totalContractValue', label: 'Total Contract Value' },
+  { field: 'contactPhone', label: 'Contact Phone' },
+  { field: 'contactName', label: 'Contact Name' },
+  { field: 'stage', label: 'Stage' },
+];
+
+function joinLabels(labels) {
+  if (labels.length <= 1) return labels[0] || '';
+  if (labels.length === 2) return `${labels[0]} and ${labels[1]}`;
+  return `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`;
+}
+
+// Match an imported stage value to a configured stage id (by id or name).
+// Blank and unknown values are rejected; they are not defaulted to the first stage.
+function matchStage(v, stages) {
+  const raw = String(v ?? '').trim();
+  if (!raw) return { blank: true };
+  const s = raw.toLowerCase().replace(/\./g, '');
   const aliases = {
     'not interested': 'not-interested',
     'not int': 'not-interested',
   };
   const alias = aliases[s];
   const match = stages.find((st) => {
-    const id = st.id.toLowerCase();
-    const name = st.name.toLowerCase().replace(/\./g, '');
+    const id = String(st.id).toLowerCase();
+    const name = String(st.name).toLowerCase().replace(/\./g, '');
     return id === s || name === s || id === alias;
   });
-  return match ? match.id : stages[0].id;
+  return match ? { id: match.id } : { raw };
 }
 
 const IMPORT_HEADERS = [
@@ -123,8 +144,12 @@ router.post('/', requireRole('SUPER_ADMIN', 'MANAGER'), upload.single('file'), a
   }
 
   const headerMap = buildHeaderMap(rows[0]);
-  if (headerMap.schoolName === undefined) {
-    return res.status(400).json({ error: 'Could not find a "School Name" column in the header row.' });
+  const missingColumns = REQUIRED_COLUMNS.filter((c) => headerMap[c.field] === undefined).map((c) => c.label);
+  if (missingColumns.length) {
+    const noun = missingColumns.length === 1 ? 'column' : 'columns';
+    return res.status(400).json({
+      error: `The header row is missing required ${noun}: ${joinLabels(missingColumns)}.`,
+    });
   }
 
   const defaultFunnelId = req.body.funnelId ? parseInt(req.body.funnelId, 10) : null;
@@ -150,42 +175,77 @@ router.post('/', requireRole('SUPER_ADMIN', 'MANAGER'), upload.single('file'), a
   const errors = [];
   const get = (row, field) => (headerMap[field] !== undefined ? row[headerMap[field]] : '');
 
+  const toNum = (v) => {
+    if (v === '' || v === null || v === undefined) return null;
+    const n = parseFloat(String(v).replace(/[^0-9.]/g, ''));
+    return Number.isNaN(n) ? null : n;
+  };
+  const toDate = (v) => {
+    if (!v) return null;
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
+  const stageNames = cfg.stages.map((s) => s.name).join(', ');
+
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i];
     const schoolName = String(get(row, 'schoolName') || '').trim();
-    if (!schoolName) {
-      errors.push({ row: i + 1, error: 'Missing school name' });
-      continue;
-    }
+    const board = String(get(row, 'board') || '').trim();
+    const location = String(get(row, 'location') || '').trim();
+    const contactName = String(get(row, 'contactName') || '').trim();
+    const contactPhone = String(get(row, 'contactPhone') || '').trim();
+    const blank = (v) => v === '' || v === null || v === undefined;
+    const missing = [];
+    const problems = [];
+
+    if (!schoolName) missing.push('School Name');
+    if (!board) missing.push('Board');
+
     const strengthRaw = get(row, 'studentStrength');
     let studentStrength = null;
-    if (strengthRaw !== '' && strengthRaw !== null && strengthRaw !== undefined) {
+    if (blank(strengthRaw)) missing.push('Student Strength');
+    else {
       const n = parseInt(String(strengthRaw).replace(/[^0-9]/g, ''), 10);
-      studentStrength = Number.isNaN(n) ? null : n;
+      if (Number.isNaN(n)) problems.push('Student Strength must be a number');
+      else studentStrength = n;
     }
-    const stage = normalizeStage(get(row, 'stage'), cfg.stages);
-    const toNum = (v) => {
-      if (v === '' || v === null || v === undefined) return null;
-      const n = parseFloat(String(v).replace(/[^0-9.]/g, ''));
-      return Number.isNaN(n) ? null : n;
-    };
-    const toDate = (v) => {
-      if (!v) return null;
-      const d = new Date(v);
-      return Number.isNaN(d.getTime()) ? null : d;
-    };
+
+    if (!location) missing.push('Location');
+
+    const tcvRaw = get(row, 'totalContractValue');
+    let totalContractValue = null;
+    if (blank(tcvRaw)) missing.push('Total Contract Value');
+    else {
+      totalContractValue = toNum(tcvRaw);
+      if (totalContractValue === null) problems.push('Total Contract Value must be a number');
+    }
+
+    if (!contactPhone) missing.push('Contact Phone');
+    if (!contactName) missing.push('Contact Name');
+
+    const stageMatch = matchStage(get(row, 'stage'), cfg.stages);
+    let stage = null;
+    if (stageMatch.blank) missing.push('Stage');
+    else if (!stageMatch.id) problems.push(`Stage "${stageMatch.raw}" is not a configured stage. Use one of: ${stageNames}`);
+    else stage = stageMatch.id;
+
+    if (missing.length) problems.unshift(`Missing ${joinLabels(missing)}`);
+    if (problems.length) {
+      errors.push({ row: i + 1, error: problems.join('. ') });
+      continue;
+    }
     const lead = {
       schoolName,
-      board: String(get(row, 'board') || '').trim() || null,
+      board,
       studentStrength,
       region: String(get(row, 'region') || '').trim() || null,
-      location: String(get(row, 'location') || '').trim() || null,
-      contactName: String(get(row, 'contactName') || '').trim() || null,
+      location,
+      contactName,
       contactType: normalizeContactType(get(row, 'contactType')),
-      contactPhone: String(get(row, 'contactPhone') || '').trim() || null,
+      contactPhone,
       stage,
       source: String(get(row, 'source') || '').trim() || 'XLSX import',
-      totalContractValue: toNum(get(row, 'totalContractValue')),
+      totalContractValue,
       pspmRate: toNum(get(row, 'pspmRate')),
       cac: toNum(get(row, 'cac')),
       reminderAt: toDate(get(row, 'reminderAt')),

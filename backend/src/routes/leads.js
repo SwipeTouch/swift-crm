@@ -260,10 +260,17 @@ function buildLeadWhere(req) {
     const d = new Date(req.query.leadDateTo); d.setHours(23, 59, 59, 999);
     where.AND.push({ leadDate: { lte: d } });
   }
-  // Ageing window (days since lead date): minAge => old enough, maxAge => recent enough
-  const DAY = 86400000;
-  if (req.query.minAge) where.AND.push({ leadDate: { lte: new Date(Date.now() - parseInt(req.query.minAge, 10) * DAY) } });
-  if (req.query.maxAge) where.AND.push({ leadDate: { gte: new Date(Date.now() - parseInt(req.query.maxAge, 10) * DAY) } });
+  // Closures whose closed date falls in the chosen calendar range.
+  if (req.query.closedFrom || req.query.closedTo) {
+    const closedAt = {};
+    if (req.query.closedFrom) closedAt.gte = new Date(req.query.closedFrom);
+    if (req.query.closedTo) {
+      const d = new Date(req.query.closedTo);
+      d.setHours(23, 59, 59, 999);
+      closedAt.lte = d;
+    }
+    where.AND.push({ stage: CLOSURE_STAGE, closedAt });
+  }
   if (search) {
     where.AND.push({
       OR: [
@@ -292,6 +299,7 @@ const LEAD_SORTS = {
   leadDate: (dir) => ({ leadDate: dir }),
   closedAt: (dir) => ({ closedAt: dir }),
   contact: (dir) => ({ contactName: dir }),
+  contactPhone: (dir) => ({ contactPhone: dir }),
   funnel: (dir) => ({ funnel: { name: dir } }),
   owner: (dir) => ({ owner: { name: dir } }),
   stage: (dir) => ({ stage: dir }),
@@ -379,7 +387,7 @@ router.get('/export', async (req, res) => {
     'PSPM Rate': l.pspmRate ?? '',
     'CAC': l.cac ?? '',
     'Lead Date': l.leadDate ? l.leadDate.toISOString().slice(0, 10) : '',
-    'Closed Date': l.closedAt ? l.closedAt.toISOString().slice(0, 10) : '',
+    'Closure Date': l.closedAt ? l.closedAt.toISOString().slice(0, 10) : '',
     'Reminder': l.reminderAt ? l.reminderAt.toISOString().slice(0, 10) : '',
     'Source': l.source || '',
   }));

@@ -72,8 +72,11 @@ export default function ImportPage() {
           <Text code>Region</Text>, <Text code>Location</Text>, <Text code>Contact Name</Text>,{' '}
           <Text code>Contact Type</Text>, <Text code>Contact Phone</Text>, <Text code>Stage</Text>,{' '}
           <Text code>Source</Text>, <Text code>Total Contract Value</Text>, <Text code>PSPM Rate</Text>,{' '}
-          <Text code>Lead Date</Text>, <Text code>Reminder</Text>. Only <Text strong>School Name</Text> is
-          required for import.
+          <Text code>Lead Date</Text>, <Text code>Reminder</Text>. Every row must include{' '}
+          <Text strong>School Name</Text>, <Text strong>Board</Text>, <Text strong>Student Strength</Text>,{' '}
+          <Text strong>Location</Text>, <Text strong>Total Contract Value</Text>, <Text strong>Contact Phone</Text>,{' '}
+          <Text strong>Contact Name</Text>, and <Text strong>Stage</Text>. A row missing any of them is skipped.
+          Stage must match a stage in Configuration.
         </Paragraph>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>

@@ -28,20 +28,21 @@ const TOGGLEABLE_COLS = [
   { key: 'cac', label: 'CAC' },
   { key: 'ageing', label: 'Ageing' },
   { key: 'leadDate', label: 'Lead date' },
-  { key: 'closedAt', label: 'Closed date' },
+  { key: 'closedAt', label: 'Closure Date' },
   { key: 'reminder', label: 'Reminder' },
   { key: 'location', label: 'Location' },
   { key: 'contact', label: 'Contact' },
+  { key: 'contactPhone', label: 'Contact Phone' },
   { key: 'funnel', label: 'Funnel' },
   { key: 'owner', label: 'Owner' },
   { key: 'stage', label: 'Stage' },
 ];
 const ALL_COL_KEYS = TOGGLEABLE_COLS.map((c) => c.key);
 const COLS_STORAGE_KEY = 'crm_visible_cols';
-const COLS_MIGRATED_KEY = 'crm_visible_cols_v3';
-const ADDED_COL_KEYS = ['location', 'pspmRate', 'leadDate', 'closedAt'];
+const COLS_MIGRATED_KEY = 'crm_visible_cols_v4';
+const ADDED_COL_KEYS = ['location', 'pspmRate', 'leadDate', 'closedAt', 'contactPhone'];
 
-// Saved column choices predate Location, PSPM Rate, Lead date, and Closed date.
+// Saved column choices predate Location, PSPM Rate, Lead date, Closure Date, and Contact Phone.
 // The new list is written before the flag so a second initializer call still sees it.
 function loadVisibleCols() {
   try {
@@ -92,7 +93,7 @@ export default function LeadsPool() {
   const [filters, setFilters] = useState({
     search: '', region: undefined, stage: undefined, board: undefined,
     funnelId: undefined, ownerId: undefined, minStrength: undefined, maxStrength: undefined,
-    reminderDue: false, leadDateFrom: undefined, leadDateTo: undefined, minAge: undefined, maxAge: undefined,
+    reminderDue: false, leadDateFrom: undefined, leadDateTo: undefined, closedFrom: undefined, closedTo: undefined,
   });
 
   const [formOpen, setFormOpen] = useState(false);
@@ -169,7 +170,7 @@ export default function LeadsPool() {
     setFilters({
       search: '', region: undefined, stage: undefined, board: undefined,
       funnelId: undefined, ownerId: undefined, minStrength: undefined, maxStrength: undefined,
-      reminderDue: false, leadDateFrom: undefined, leadDateTo: undefined, minAge: undefined, maxAge: undefined,
+      reminderDue: false, leadDateFrom: undefined, leadDateTo: undefined, closedFrom: undefined, closedTo: undefined,
     });
   };
 
@@ -346,7 +347,7 @@ export default function LeadsPool() {
       render: (v) => (v ? dayjs(v).format('DD MMM YYYY') : '—'),
     },
     {
-      title: 'Closed date', dataIndex: 'closedAt', key: 'closedAt', ...sortable('closedAt'),
+      title: 'Closure Date', dataIndex: 'closedAt', key: 'closedAt', ...sortable('closedAt'),
       render: (v) => (v ? dayjs(v).format('DD MMM YYYY') : '—'),
     },
     {
@@ -363,6 +364,7 @@ export default function LeadsPool() {
       title: 'Contact', key: 'contact', ...sortable('contact'),
       render: (_, r) => r.contactName ? `${r.contactName}${r.contactType ? ` (${CONTACT_LABEL[r.contactType]})` : ''}` : '—',
     },
+    { title: 'Contact Phone', dataIndex: 'contactPhone', key: 'contactPhone', ...sortable('contactPhone'), render: (v) => v || '—' },
     { title: 'Funnel', key: 'funnel', ...sortable('funnel'), render: (_, r) => r.funnel?.name || '—' },
     { title: 'Owner', key: 'owner', ...sortable('owner'), render: (_, r) => r.owner?.name || 'Unassigned' },
     {
@@ -559,13 +561,17 @@ export default function LeadsPool() {
               })}
             />
           </Col>
-          <Col xs={12} md={3}>
-            <InputNumber style={{ width: '100%' }} placeholder="Age ≥ d" min={0}
-              value={filters.minAge} onChange={(v) => setF({ minAge: v })} />
-          </Col>
-          <Col xs={12} md={3}>
-            <InputNumber style={{ width: '100%' }} placeholder="Age ≤ d" min={0}
-              value={filters.maxAge} onChange={(v) => setF({ maxAge: v })} />
+          <Col xs={24} md={7}>
+            <RangePicker
+              style={{ width: '100%' }}
+              format="DD MMM YYYY"
+              placeholder={['Closure from', 'to']}
+              value={[filters.closedFrom ? dayjs(filters.closedFrom) : null, filters.closedTo ? dayjs(filters.closedTo) : null]}
+              onChange={(range) => setF({
+                closedFrom: range && range[0] ? range[0].startOf('day').toISOString() : undefined,
+                closedTo: range && range[1] ? range[1].startOf('day').toISOString() : undefined,
+              })}
+            />
           </Col>
           <Col xs={12} md={5}>
             <Checkbox
@@ -594,6 +600,7 @@ export default function LeadsPool() {
                   <div style={{ marginTop: 6 }}>
                     <Tag color={stageColor(r.stage)}>{stageName(r.stage)}</Tag>
                     {r.location || '—'}
+                    {r.contactPhone ? ` · ${r.contactPhone}` : ''}
                     {ageingDays(r.leadDate) != null ? ` · ${ageingDays(r.leadDate)}d` : ''}
                   </div>
                 </div>

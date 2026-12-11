@@ -10,7 +10,7 @@ import { useAuth, canManageData } from '../auth';
 import { useConfig } from '../config';
 import { inr } from '../format';
 import TargetsModal from '../components/TargetsModal';
-import { DonutChart, MeterList } from '../components/AnalysisCharts';
+import { DonutChart, MeterList, ProgressRing } from '../components/AnalysisCharts';
 
 const { Title, Text } = Typography;
 
@@ -61,12 +61,6 @@ export default function Dashboard() {
     .filter((s) => s.count > 0)
     .map((s) => ({ label: s.label, value: s.count, color: s.color, display: String(s.count) }));
   const remaining = Math.max(0, overall.target - overall.achieved);
-  const closureSlices = overall.target > 0
-    ? [
-      { label: 'Closed revenue', value: overall.achieved, color: token.colorPrimary, display: inr(overall.achieved) },
-      { label: 'Left to target', value: remaining, color: token.colorFillSecondary, display: inr(remaining) },
-    ]
-    : [{ label: 'Closed revenue', value: overall.achieved, color: token.colorPrimary, display: inr(overall.achieved) }];
 
   const moneyRows = (items) => (items || []).map((it) => ({
     key: it.key,
@@ -125,8 +119,13 @@ export default function Dashboard() {
         <Row gutter={[16, 16]} style={{ marginTop: 12 }}>
           <Col xs={24} md={12}>
             <Card type="inner" size="small" title="Closures against target">
-              <DonutChart
-                slices={closureSlices}
+              <ProgressRing
+                value={overall.achieved}
+                total={overall.target}
+                valueLabel="Closed revenue"
+                totalLabel="Left to target"
+                valueDisplay={inr(overall.achieved)}
+                totalDisplay={inr(remaining)}
                 center={overall.target > 0 ? `${pct(overall.achieved, overall.target)}%` : String(overall.closedCount)}
                 caption={overall.target > 0 ? 'of target' : 'closures'}
               />

@@ -3,6 +3,12 @@ const prisma = require('../db');
 // Column keys the leads pool can show (must match the frontend's list).
 const ALL_COLUMN_KEYS = [
   'board', 'studentStrength', 'totalContractValue', 'pspmRate', 'cac', 'ageing',
+  'leadDate', 'closedAt', 'reminder', 'location', 'contact', 'contactPhone', 'funnel', 'owner', 'stage',
+];
+
+// The full set just before Contact Phone was added.
+const BEFORE_PHONE_COLUMNS = [
+  'board', 'studentStrength', 'totalContractValue', 'pspmRate', 'cac', 'ageing',
   'leadDate', 'closedAt', 'reminder', 'location', 'contact', 'funnel', 'owner', 'stage',
 ];
 
@@ -79,7 +85,7 @@ async function getConfig(tenantId) {
       data: { tenantId, stages: DEFAULT_STAGES, repColumns: ALL_COLUMN_KEYS },
     });
   }
-  if (sameColumnSet(cfg.repColumns, PREVIOUS_REP_COLUMNS)) {
+  if (sameColumnSet(cfg.repColumns, PREVIOUS_REP_COLUMNS) || sameColumnSet(cfg.repColumns, BEFORE_PHONE_COLUMNS)) {
     cfg = await prisma.appConfig.update({
       where: { tenantId },
       data: { repColumns: ALL_COLUMN_KEYS },
