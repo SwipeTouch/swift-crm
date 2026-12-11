@@ -5,7 +5,7 @@ import {
 import { PlusOutlined, DeleteOutlined, FilePdfOutlined, FileWordOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import api from '../api';
-import { inr } from '../format';
+import { inr, phoneList } from '../format';
 
 const ADDRESSEE_OPTIONS = ['Principal', 'Director', 'Promoter', 'Chairman'].map((v) => ({ value: v, label: v }));
 
@@ -52,7 +52,11 @@ export default function PurchaseOrderModal({ lead, open, onClose, canWrite }) {
           schoolName: lead.schoolName,
           board: lead.board || undefined,
           addresseeTitle: 'Principal',
-          contacts: [{ name: lead.contactName || '', email: '', phone: lead.contactPhone || '' }],
+          contacts: (phoneList(lead.contactPhone).length ? phoneList(lead.contactPhone) : ['']).map((phone) => ({
+            name: lead.contactName || '',
+            email: '',
+            phone,
+          })),
         });
       }
     }).catch(() => {});

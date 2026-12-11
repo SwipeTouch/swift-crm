@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Drawer, Descriptions, Tag, Timeline, Divider, Button, Select, Input, Space, App, Typography, Collapse, Image, Popconfirm, Grid, Alert, theme } from 'antd';
 import dayjs from 'dayjs';
 import api from '../api';
-import { inr, ageingDays, isReminderDue } from '../format';
+import { inr, ageingDays, isReminderDue, phoneList } from '../format';
 import { useAuth, canManageData } from '../auth';
 import { useConfig } from '../config';
 import ClosureReviewModal from './ClosureReviewModal';
@@ -232,7 +232,11 @@ export default function LeadDetailDrawer({ leadId, open, openSection, onClose, o
               {lead.contactName || '—'}
               {lead.contactType ? ` (${CONTACT_LABEL[lead.contactType]})` : ''}
             </Descriptions.Item>
-            <Descriptions.Item label="Phone">{lead.contactPhone || '—'}</Descriptions.Item>
+            <Descriptions.Item label="Phone">
+              {phoneList(lead.contactPhone).length
+                ? phoneList(lead.contactPhone).map((p, i) => <div key={`${p}-${i}`}>{p}</div>)
+                : '—'}
+            </Descriptions.Item>
             <Descriptions.Item label="Funnel">{lead.funnel?.name || '—'}</Descriptions.Item>
             <Descriptions.Item label="Owner">{lead.owner?.name || 'Unassigned'}</Descriptions.Item>
             <Descriptions.Item label="Source">{lead.source || '—'}</Descriptions.Item>

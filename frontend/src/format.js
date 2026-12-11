@@ -12,6 +12,12 @@ export const ageingDays = (leadDate) => {
   return Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
 };
 
+// Contact phone stores one or more numbers in one text field, separated by commas.
+export const phoneList = (value) => String(value || '')
+  .split(',')
+  .map((part) => part.trim())
+  .filter(Boolean);
+
 export const isReminderDue = (reminderAt) => {
   if (!reminderAt) return false;
   return new Date(reminderAt).getTime() <= Date.now();

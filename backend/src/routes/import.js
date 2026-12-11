@@ -4,6 +4,7 @@ const XLSX = require('xlsx');
 const prisma = require('../db');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { getConfig } = require('../lib/config');
+const { normalizeContactPhones } = require('../lib/phones');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -193,7 +194,7 @@ router.post('/', requireRole('SUPER_ADMIN', 'MANAGER'), upload.single('file'), a
     const board = String(get(row, 'board') || '').trim();
     const location = String(get(row, 'location') || '').trim();
     const contactName = String(get(row, 'contactName') || '').trim();
-    const contactPhone = String(get(row, 'contactPhone') || '').trim();
+    const contactPhone = normalizeContactPhones(get(row, 'contactPhone'));
     const blank = (v) => v === '' || v === null || v === undefined;
     const missing = [];
     const problems = [];

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   Card, Table, Button, Input, Select, Space, Tag, Row, Col, InputNumber, Popconfirm, Checkbox, Tooltip, Dropdown, Alert, Segmented, DatePicker, App, Typography, Pagination, Grid, theme,
 } from 'antd';
@@ -7,7 +7,7 @@ import dayjs from 'dayjs';
 import api from '../api';
 import { useAuth, canManageData } from '../auth';
 import { useConfig } from '../config';
-import { inr, ageingDays, isReminderDue } from '../format';
+import { inr, ageingDays, isReminderDue, phoneList } from '../format';
 import LeadFormModal from '../components/LeadFormModal';
 import LeadDetailDrawer from '../components/LeadDetailDrawer';
 import PurchaseOrderModal from '../components/PurchaseOrderModal';
@@ -63,6 +63,45 @@ function loadVisibleCols() {
   }
 }
 const ACTIONS_COLLAPSED_KEY = 'crm_actions_collapsed';
+const SCHOOL_WIDTH_KEY = 'crm_school_col_width';
+const SCHOOL_WIDTH_DEFAULT = 220;
+const SCHOOL_WIDTH_MIN = 140;
+const SCHOOL_WIDTH_MAX = 640;
+
+function loadSchoolWidth() {
+  try {
+    const n = parseInt(localStorage.getItem(SCHOOL_WIDTH_KEY), 10);
+    if (!Number.isFinite(n)) return SCHOOL_WIDTH_DEFAULT;
+    return Math.min(SCHOOL_WIDTH_MAX, Math.max(SCHOOL_WIDTH_MIN, n));
+  } catch {
+    return SCHOOL_WIDTH_DEFAULT;
+  }
+}
+
+function ResizableHeaderCell({ children, schoolresize, ...rest }) {
+  if (typeof schoolresize !== 'function') return <th {...rest}>{children}</th>;
+  return (
+    <th {...rest}>
+      {children}
+      <span
+        role="separator"
+        aria-orientation="vertical"
+        title="Drag to resize"
+        onMouseDown={schoolresize}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          bottom: 0,
+          width: 8,
+          cursor: 'col-resize',
+          zIndex: 2,
+        }}
+      />
+    </th>
+  );
+}
 
 export default function LeadsPool() {
   const { user } = useAuth();
@@ -108,6 +147,39 @@ export default function LeadsPool() {
   useEffect(() => {
     try { localStorage.setItem(COLS_STORAGE_KEY, JSON.stringify(visibleCols)); } catch { /* ignore */ }
   }, [visibleCols]);
+
+  // School column width. Long names wrap inside it, and the edge can be dragged.
+  const [schoolWidth, setSchoolWidth] = useState(loadSchoolWidth);
+  const schoolWidthRef = useRef(schoolWidth);
+  const schoolResizeDrag = useRef(false);
+  schoolWidthRef.current = schoolWidth;
+
+  const startSchoolResize = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    schoolResizeDrag.current = true;
+    const startX = e.clientX;
+    const startW = schoolWidthRef.current;
+    const previousCursor = document.body.style.cursor;
+    const previousSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    const onMove = (ev) => {
+      const next = Math.min(SCHOOL_WIDTH_MAX, Math.max(SCHOOL_WIDTH_MIN, startW + ev.clientX - startX));
+      schoolWidthRef.current = next;
+      setSchoolWidth(next);
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.body.style.cursor = previousCursor;
+      document.body.style.userSelect = previousSelect;
+      try { localStorage.setItem(SCHOOL_WIDTH_KEY, String(schoolWidthRef.current)); } catch { /* ignore */ }
+      setTimeout(() => { schoolResizeDrag.current = false; }, 0);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  };
 
   // Collapse the Actions column to reclaim table width (remembered per browser).
   const [actionsCollapsed, setActionsCollapsed] = useState(() => {
@@ -303,9 +375,44 @@ export default function LeadsPool() {
       render: (_v, _r, index) => (page - 1) * pageSize + index + 1,
     },
     {
-      title: 'School', dataIndex: 'schoolName', key: 'schoolName', ...sortable('schoolName'),
+      title: 'School',
+      dataIndex: 'schoolName',
+      key: 'schoolName',
+      width: schoolWidth,
+      ...sortable('schoolName'),
+      onHeaderCell: () => ({
+        style: { position: 'relative', width: schoolWidth },
+        schoolresize: startSchoolResize,
+        onClick: (e) => {
+          if (!schoolResizeDrag.current) return;
+          e.preventDefault();
+          e.stopPropagation();
+        },
+      }),
+      onCell: () => ({
+        style: {
+          whiteSpace: 'normal',
+          wordBreak: 'break-word',
+          width: schoolWidth,
+          minWidth: schoolWidth,
+          maxWidth: schoolWidth,
+        },
+      }),
       render: (t, r) => (
-        <Button type="link" style={{ padding: 0, height: 'auto', whiteSpace: 'normal', textAlign: 'left' }} onClick={() => { setDetailSection(null); setDetailId(r.id); }}>
+        <Button
+          type="link"
+          style={{
+            display: 'block',
+            width: '100%',
+            minWidth: 0,
+            padding: 0,
+            height: 'auto',
+            whiteSpace: 'normal',
+            wordBreak: 'break-word',
+            textAlign: 'left',
+          }}
+          onClick={() => { setDetailSection(null); setDetailId(r.id); }}
+        >
           {t}
         </Button>
       ),
@@ -364,7 +471,18 @@ export default function LeadsPool() {
       title: 'Contact', key: 'contact', ...sortable('contact'),
       render: (_, r) => r.contactName ? `${r.contactName}${r.contactType ? ` (${CONTACT_LABEL[r.contactType]})` : ''}` : '—',
     },
-    { title: 'Contact Phone', dataIndex: 'contactPhone', key: 'contactPhone', ...sortable('contactPhone'), render: (v) => v || '—' },
+    {
+      title: 'Contact Phone', dataIndex: 'contactPhone', key: 'contactPhone', ...sortable('contactPhone'),
+      render: (v) => {
+        const phones = phoneList(v);
+        if (!phones.length) return '—';
+        return (
+          <div style={{ whiteSpace: 'normal', lineHeight: 1.45 }}>
+            {phones.map((p, i) => <div key={`${p}-${i}`}>{p}</div>)}
+          </div>
+        );
+      },
+    },
     { title: 'Funnel', key: 'funnel', ...sortable('funnel'), render: (_, r) => r.funnel?.name || '—' },
     { title: 'Owner', key: 'owner', ...sortable('owner'), render: (_, r) => r.owner?.name || 'Unassigned' },
     {
@@ -514,7 +632,7 @@ export default function LeadsPool() {
         <Row gutter={[12, 12]}>
           <Col xs={24} md={6}>
             <Input.Search
-              allowClear placeholder="Search school / contact / location"
+              allowClear placeholder="Search school / contact / phone / location"
               onSearch={(v) => setF({ search: v })}
               onChange={(e) => !e.target.value && setF({ search: '' })}
             />
@@ -600,7 +718,7 @@ export default function LeadsPool() {
                   <div style={{ marginTop: 6 }}>
                     <Tag color={stageColor(r.stage)}>{stageName(r.stage)}</Tag>
                     {r.location || '—'}
-                    {r.contactPhone ? ` · ${r.contactPhone}` : ''}
+                    {phoneList(r.contactPhone).length ? ` · ${phoneList(r.contactPhone).join(', ')}` : ''}
                     {ageingDays(r.leadDate) != null ? ` · ${ageingDays(r.leadDate)}d` : ''}
                   </div>
                 </div>
@@ -632,6 +750,7 @@ export default function LeadsPool() {
           loading={loading}
           columns={shownColumns}
           dataSource={data}
+          components={{ header: { cell: ResizableHeaderCell } }}
           scroll={{ x: 'max-content' }}
           showSorterTooltip={{ title: 'Sort' }}
           onChange={onTableChange}

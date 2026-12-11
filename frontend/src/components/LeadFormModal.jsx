@@ -206,8 +206,13 @@ export default function LeadFormModal({ open, onClose, onSaved, lead, funnels, u
             <Form.Item name="contactType" label="Contact type" style={field}>
               <Select options={CONTACT_TYPE_OPTIONS} allowClear placeholder="Influencer / Promoter" />
             </Form.Item>
-            <Form.Item name="contactPhone" label="Contact phone" style={field}>
-              <Input placeholder="Phone number" />
+            <Form.Item
+              name="contactPhone"
+              label="Contact phone"
+              style={field}
+              extra="For more than one number, separate them with a comma."
+            >
+              <Input placeholder="9876543210, 9123456789" />
             </Form.Item>
           </div>
           <div style={row}>

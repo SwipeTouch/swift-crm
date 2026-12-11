@@ -6,6 +6,7 @@ const { requireAuth } = require('../middleware/auth');
 const { getConfig, effectivePoTemplate } = require('../lib/config');
 const { buildViewModel, generatePdf, generateDocx } = require('../lib/poDocument');
 const { buildLeadScope, canViewLead, canEditLead, canDeleteLead } = require('../lib/leadAccess');
+const { normalizeContactPhones } = require('../lib/phones');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -138,7 +139,7 @@ function sanitizeLeadInput(body) {
   if (body.region !== undefined) out.region = body.region ? String(body.region).trim() : null;
   if (body.location !== undefined) out.location = body.location ? String(body.location).trim() : null;
   if (body.contactName !== undefined) out.contactName = body.contactName ? String(body.contactName).trim() : null;
-  if (body.contactPhone !== undefined) out.contactPhone = body.contactPhone ? String(body.contactPhone).trim() : null;
+  if (body.contactPhone !== undefined) out.contactPhone = normalizeContactPhones(body.contactPhone);
   if (body.source !== undefined) out.source = body.source ? String(body.source).trim() : null;
 
   if (body.studentStrength !== undefined && body.studentStrength !== null && body.studentStrength !== '') {
@@ -276,6 +277,7 @@ function buildLeadWhere(req) {
       OR: [
         { schoolName: { contains: String(search), mode: 'insensitive' } },
         { contactName: { contains: String(search), mode: 'insensitive' } },
+        { contactPhone: { contains: String(search), mode: 'insensitive' } },
         { location: { contains: String(search), mode: 'insensitive' } },
       ],
     });

@@ -76,7 +76,7 @@ export default function ImportPage() {
           <Text strong>School Name</Text>, <Text strong>Board</Text>, <Text strong>Student Strength</Text>,{' '}
           <Text strong>Location</Text>, <Text strong>Total Contract Value</Text>, <Text strong>Contact Phone</Text>,{' '}
           <Text strong>Contact Name</Text>, and <Text strong>Stage</Text>. A row missing any of them is skipped.
-          Stage must match a stage in Configuration.
+          Stage must match a stage in Configuration. Contact Phone can list more than one number, separated by commas.
         </Paragraph>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
